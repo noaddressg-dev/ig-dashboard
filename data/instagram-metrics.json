@@ -834,5 +834,16 @@
     "profile_views": 103,
     "accounts_engaged": 901,
     "website_clicks": 2
+  },
+  {
+    "date": "2026-12-12",
+    "collected_at": "2026-12-12T10:55:29.375Z",
+    "username": "yspotlight",
+    "followers_count": 74246,
+    "media_count": 1045,
+    "reach": 51917,
+    "profile_views": 119,
+    "accounts_engaged": 900,
+    "website_clicks": 1
   }
 ]
