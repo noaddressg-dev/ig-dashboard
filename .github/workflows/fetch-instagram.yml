@@ -3,7 +3,12 @@ name: Fetch Instagram Metrics
 on:
   schedule:
     - cron: "0 21 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      backfill_days:
+        description: "게시물을 며칠 전까지 가져올까요? (평소엔 30, 과거 기록을 채우려면 365 등)"
+        required: false
+        default: "30"
 
 permissions:
   contents: write
@@ -30,6 +35,7 @@ jobs:
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          POSTS_DAYS_BACK: ${{ github.event.inputs.backfill_days || '30' }}
         run: node scripts/fetch-instagram-posts.js
 
       - name: 광고 지출 수집 및 매칭
