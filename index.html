@@ -265,7 +265,10 @@
         <h1>브랜드 인스타그램 대쉬보드</h1>
         <div id="account-label">불러오는 중...</div>
       </div>
-      <div id="last-updated"></div>
+      <div>
+        <div id="last-updated"></div>
+        <div style="text-align:right; margin-top:6px;"><a href="history.html" style="font-size:13px; color:var(--accent-1); text-decoration:none;">전체 기간 기록 보기 →</a></div>
+      </div>
     </header>
 
     <div class="stat-grid" id="stat-grid"></div>
@@ -315,7 +318,8 @@ function deltaHtml(curr, prev) {
 
 async function loadJson(path) {
   try {
-    const res = await fetch(path);
+    // GitHub Pages는 파일을 약 10분간 캐시하므로, 매번 최신 파일을 받도록 캐시를 우회합니다.
+    const res = await fetch(`${path}?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return null;
     return await res.json();
   } catch (e) {
@@ -540,7 +544,14 @@ async function init() {
     loadJson('data/instagram-posts.json'),
   ]);
 
-  const derivedPosts = withDerivedMetrics(posts || []);
+  // instagram-posts.json은 저장된 전체 게시물을 누적해서 갖고 있으므로,
+  // 이 페이지는 최근 30일 게시물만 골라서 보여줍니다. (전체 기간은 history.html)
+  const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const recentPosts = (posts || []).filter((p) => {
+    const t = new Date(String(p.timestamp || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2')).getTime();
+    return !Number.isNaN(t) && t >= cutoff;
+  });
+  const derivedPosts = withDerivedMetrics(recentPosts);
 
   try {
     renderStats(metrics, derivedPosts);

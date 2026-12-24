@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>전체 기간 기록 · 브랜드 인스타그램 대쉬보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --ink: #14161c;
+    --ink-soft: #4b4f5a;
+    --paper: #f6f5f2;
+    --surface: #ffffff;
+    --line: #e4e2dc;
+    --accent-1: #e1306c;
+    --accent-2: #f77737;
+    --accent-3: #833ab4;
+    --accent-grad: linear-gradient(120deg, #833ab4 0%, #e1306c 45%, #f77737 100%);
+    --up: #1f8a4c;
+    --down: #c23a3a;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+
+  .wrap {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* ---------- 헤더 ---------- */
+  header.top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  header.top h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 28px;
+    margin: 4px 0 0;
+    letter-spacing: -0.01em;
+  }
+
+  .back-link {
+    font-size: 13px;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+  .back-link:hover { color: var(--accent-1); }
+
+  #account-label { color: var(--ink-soft); font-size: 14px; }
+  .data-range { color: var(--ink-soft); font-size: 12.5px; text-align: right; }
+
+  /* ---------- 기간 선택 ---------- */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 24px;
+  }
+
+  .controls .caption { font-size: 12.5px; color: var(--ink-soft); }
+
+  .seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    background: #efeee9;
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .seg button {
+    border: none;
+    background: transparent;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    color: var(--ink-soft);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .seg button.active {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+
+  .date-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .date-field input,
+  select.filter {
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  /* ---------- 탭 ---------- */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 24px;
+  }
+
+  .tab-btn {
+    border: none;
+    background: none;
+    padding: 10px 16px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink-soft);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+
+  .tab-btn.active {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--accent-1);
+  }
+
+  /* ---------- 요약 카드 ---------- */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 18px 16px;
+  }
+
+  .stat-card .label { font-size: 12.5px; color: var(--ink-soft); margin-bottom: 8px; }
+
+  .stat-card .value {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600;
+    font-size: 26px;
+  }
+
+  .stat-card.hero .value {
+    background: var(--accent-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-size: 30px;
+  }
+
+  .stat-card .sub { font-size: 12.5px; margin-top: 6px; color: var(--ink-soft); }
+
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .flat { color: var(--ink-soft); }
+  .muted { color: #b8b6ae; }
+
+  /* ---------- 차트 ---------- */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-bottom: 32px;
+  }
+
+  @media (max-width: 860px) {
+    .chart-grid { grid-template-columns: 1fr; }
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px 18px;
+    height: 330px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chart-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+
+  .chart-body { position: relative; flex: 1; min-height: 0; }
+
+  /* ---------- 표 ---------- */
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .section-head h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .export-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    color: var(--ink);
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .export-btn:hover:not(:disabled) { border-color: var(--accent-1); }
+  .export-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .table-scroll {
+    overflow: auto;
+    max-height: 640px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+
+  table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    text-align: left;
+    padding: 12px 14px;
+    background: #efeee9;
+    color: var(--ink-soft);
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  thead th.num { text-align: right; }
+  thead th.active { color: var(--ink); }
+  thead th .arrow { font-size: 11px; margin-left: 3px; opacity: 0.6; }
+
+  tbody td {
+    padding: 11px 14px;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  tbody tr:hover { background: #fbfaf8; }
+
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .post-caption { color: var(--ink); text-decoration: none; }
+  .post-caption:hover { text-decoration: underline; }
+
+  .post-type {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #efeee9;
+    color: var(--ink-soft);
+  }
+
+  .empty-state {
+    background: var(--surface);
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 28px;
+    text-align: center;
+    color: var(--ink-soft);
+    font-size: 14px;
+  }
+  .chart-body .empty-state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+
+  footer {
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    text-align: center;
+    margin-top: 28px;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <a class="back-link" href="index.html">← 대쉬보드로 돌아가기</a>
+        <h1>전체 기간 기록</h1>
+        <div id="account-label">불러오는 중...</div>
+      </div>
+      <div class="data-range" id="data-range"></div>
+    </header>
+
+    <div class="controls">
+      <span class="caption">기간</span>
+      <div class="seg" id="preset-seg"></div>
+      <label class="date-field">시작 <input type="date" id="date-from" /></label>
+      <label class="date-field">종료 <input type="date" id="date-to" /></label>
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="account">계정 추이</button>
+      <button class="tab-btn" data-tab="posts">게시물 전체</button>
+    </nav>
+
+    <!-- ===== 계정 추이 ===== -->
+    <div id="panel-account">
+      <div class="stat-grid" id="account-stats"></div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">팔로워 추이</div>
+          <div class="chart-body">
+            <canvas id="follower-canvas"></canvas>
+            <div class="empty-state" id="follower-empty" hidden>선택한 기간에 기록이 없어요.</div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">일별 도달 · 프로필 조회수 · 참여 계정 수</div>
+          <div class="chart-body">
+            <canvas id="activity-canvas"></canvas>
+            <div class="empty-state" id="activity-empty" hidden>선택한 기간에 기록이 없어요.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>일별 기록</h2>
+        <div class="tools">
+          <button class="export-btn" id="export-account">⭳ 엑셀로 내보내기</button>
+        </div>
+      </div>
+      <div id="account-table-wrap"></div>
+    </div>
+
+    <!-- ===== 게시물 전체 ===== -->
+    <div id="panel-posts" hidden>
+      <div class="stat-grid" id="post-stats"></div>
+
+      <div class="section-head">
+        <h2>게시물 실적</h2>
+        <div class="tools">
+          <select class="filter" id="type-filter" title="게시물 종류"></select>
+          <label class="check"><input type="checkbox" id="ad-only" /> 광고 집행 게시물만</label>
+          <div class="seg" id="view-toggle">
+            <button class="active" data-mode="simple">간단히 보기</button>
+            <button data-mode="full">전체 보기</button>
+          </div>
+          <button class="export-btn" id="export-posts">⭳ 엑셀로 내보내기</button>
+        </div>
+      </div>
+      <div id="posts-table-wrap"></div>
+    </div>
+
+    <footer>
+      data/instagram-metrics.json · data/instagram-posts.json 기반 ·
+      게시물은 수집을 시작한 시점부터 쌓이고, 30일이 지난 게시물은 마지막으로 저장된 값이 유지돼요
+    </footer>
+  </div>
+
+<script>
+/* ============================== 공통 유틸 ============================== */
+const numberFmt = new Intl.NumberFormat('ko-KR');
+const fmt = (n) => (n === null || n === undefined || Number.isNaN(n)) ? '—' : numberFmt.format(n);
+const DASH = '<span class="muted">—</span>';
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const toDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+// 인스타그램 timestamp("2026-09-02T18:58:40+0000")는 브라우저에 따라 파싱이 안 될 수 있어 형식을 맞춰줍니다.
+function parseTs(ts) {
+  if (!ts) return null;
+  const d = new Date(String(ts).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function postDate(p) {
+  const d = parseTs(p.timestamp);
+  return d ? toDateStr(d) : '';
+}
+
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return toDateStr(d);
+}
+
+function signed(n, unit = '') {
+  if (n === null || n === undefined) return '—';
+  return `${n > 0 ? '+' : ''}${numberFmt.format(n)}${unit}`;
+}
+
+function deltaSpan(n, unit = '') {
+  if (n === null || n === undefined) return DASH;
+  const cls = n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+  return `<span class="${cls}">${signed(n, unit)}</span>`;
+}
+
+function avg(values) {
+  const v = values.filter((x) => typeof x === 'number' && !Number.isNaN(x));
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+
+async function loadJson(path) {
+  try {
+    // GitHub Pages는 파일을 약 10분간 캐시하므로, 매번 최신 파일을 받도록 캐시를 우회합니다.
+    const res = await fetch(`${path}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ============================== 게시물 분류/지표 ============================== */
+function postKind(p) {
+  if (p.media_product_type === 'REELS') return 'REELS';
+  if (p.media_product_type === 'STORY') return 'STORY';
+  if (p.media_type === 'CAROUSEL_ALBUM') return 'CAROUSEL';
+  if (p.media_type === 'VIDEO') return 'VIDEO';
+  if (p.media_type === 'IMAGE') return 'IMAGE';
+  return 'OTHER';
+}
+const KIND_LABEL = { REELS: '릴스', CAROUSEL: '캐러셀', IMAGE: '사진', VIDEO: '동영상', STORY: '스토리', OTHER: '기타' };
+const KIND_ORDER = ['IMAGE', 'CAROUSEL', 'REELS', 'VIDEO', 'STORY', 'OTHER'];
+
+// 참여율, CPF(팔로우당 광고비), CPM(도달 1000명당 비용)을 기존 데이터로 계산합니다.
+function withDerivedMetrics(posts) {
+  return posts.map((p) => {
+    const engagementTotal = (p.like_count || 0) + (p.comments_count || 0) + (p.saved || 0) + (p.shares || 0);
+    const engagement_rate = p.reach ? (engagementTotal / p.reach) * 100 : null;
+    const cpf = p.ad_spend && p.follows ? p.ad_spend / p.follows : null;
+    const cpm = p.ad_spend && p.reach ? (p.ad_spend / p.reach) * 1000 : null;
+    return { ...p, engagement_rate, cpf, cpm };
+  });
+}
+
+// 일별 계정 기록을 날짜순으로 정리하고 "직전 기록 대비 팔로워 증감"을 계산합니다.
+function prepMetrics(raw) {
+  const rows = [...(raw || [])].filter((m) => m && m.date).sort((a, b) => a.date.localeCompare(b.date));
+  return rows.map((m, i) => {
+    const prev = i > 0 ? rows[i - 1] : null;
+    const follower_delta =
+      prev && m.followers_count != null && prev.followers_count != null
+        ? m.followers_count - prev.followers_count
+        : null;
+    return { ...m, follower_delta };
+  });
+}
+
+/* ============================== 상태 ============================== */
+const state = {
+  metrics: [],
+  posts: [],
+  range: { from: '', to: '' },
+  preset: 'all',
+  tab: 'account',
+  viewMode: 'simple',
+  typeFilter: 'all',
+  adOnly: false,
+  accountSort: { key: 'date', dir: 'desc' },
+  postsSort: { key: 'timestamp', dir: 'desc' },
+};
+const charts = {};
+let lastAccountRows = [];
+let lastPostRows = [];
+
+const inRange = (dateStr) =>
+  (!state.range.from || dateStr >= state.range.from) && (!state.range.to || dateStr <= state.range.to);
+
+/* ============================== 기간 선택 ============================== */
+const PRESETS = [
+  { id: 'all', label: '전체' },
+  { id: '90', label: '최근 90일' },
+  { id: '30', label: '최근 30일' },
+  { id: 'month', label: '이번 달' },
+  { id: 'lastmonth', label: '지난 달' },
+];
+
+function presetRange(id) {
+  const now = new Date();
+  const today = toDateStr(now);
+  switch (id) {
+    case '90': return { from: addDays(today, -89), to: today };
+    case '30': return { from: addDays(today, -29), to: today };
+    case 'month': return { from: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`, to: today };
+    case 'lastmonth': {
+      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const last = new Date(now.getFullYear(), now.getMonth(), 0);
+      return { from: toDateStr(first), to: toDateStr(last) };
+    }
+    default: return { from: '', to: '' };
+  }
+}
+
+function setRange(from, to, presetId) {
+  state.range = { from, to };
+  state.preset = presetId;
+  document.getElementById('date-from').value = from;
+  document.getElementById('date-to').value = to;
+  document.querySelectorAll('#preset-seg button').forEach((b) => b.classList.toggle('active', b.dataset.preset === presetId));
+  renderActive();
+}
+
+/* ============================== 표 공통 ============================== */
+function sortRows(rows, columns, sort) {
+  const col = columns.find((c) => c.key === sort.key) || columns[0];
+  const get = col.sortValue || ((r) => r[col.key]);
+  const dir = sort.dir === 'asc' ? 1 : -1;
+  const isEmpty = (v) => v === null || v === undefined || Number.isNaN(v);
+  return [...rows].sort((a, b) => {
+    const av = get(a), bv = get(b);
+    if (isEmpty(av) && isEmpty(bv)) return 0;
+    if (isEmpty(av)) return 1;   // 값이 없는 행은 항상 아래로
+    if (isEmpty(bv)) return -1;
+    if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
+    return String(av).localeCompare(String(bv)) * dir;
+  });
+}
+
+function renderTable(wrap, tableId, columns, rows, sort, onSort) {
+  const sorted = sortRows(rows, columns, sort);
+  const head = columns.map((c) => {
+    const active = c.key === sort.key;
+    const arrow = active ? (sort.dir === 'desc' ? '▼' : '▲') : '';
+    return `<th class="${active ? 'active' : ''} ${c.num ? 'num' : ''}" data-key="${c.key}" title="${esc(c.tip || '')}">${esc(c.label)} <span class="arrow">${arrow}</span></th>`;
+  }).join('');
+  const body = sorted.map((r) =>
+    `<tr>${columns.map((c) => `<td class="${c.num ? 'num' : ''}">${c.render(r)}</td>`).join('')}</tr>`
+  ).join('');
+  wrap.innerHTML = `<div class="table-scroll"><table id="${tableId}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  wrap.querySelectorAll('th[data-key]').forEach((th) => th.addEventListener('click', () => onSort(th.dataset.key)));
+  return sorted;
+}
+
+function toggleSort(sort, key) {
+  if (sort.key === key) sort.dir = sort.dir === 'desc' ? 'asc' : 'desc';
+  else { sort.key = key; sort.dir = 'desc'; }
+}
+
+// 화면에 보이는 표와 같은 열·정렬로 엑셀 파일을 만듭니다. (숫자는 숫자 그대로 저장돼서 엑셀에서 바로 계산할 수 있어요)
+function exportExcel({ columns, rows, extra = [], sheet, prefix }) {
+  if (!rows.length) return;
+  if (typeof XLSX === 'undefined') {
+    alert('엑셀 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해주세요.');
+    return;
+  }
+  const header = [...columns.map((c) => c.label), ...extra.map((e) => e.label)];
+  const data = rows.map((r) => [
+    ...columns.map((c) => {
+      const v = c.exportValue ? c.exportValue(r) : r[c.key];
+      return v === undefined || v === null ? '' : v;
+    }),
+    ...extra.map((e) => e.value(r) ?? ''),
+  ]);
+  const ws = XLSX.utils.aoa_to_sheet([header, ...data]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheet);
+  const { from, to } = state.range;
+  const suffix = from || to ? `${from || '처음'}_${to || '최근'}` : '전체';
+  XLSX.writeFile(wb, `${prefix}-${suffix}.xlsx`);
+}
+
+/* ============================== 계정 추이 ============================== */
+const accountColumns = [
+  { key: 'date', label: '날짜', tip: '데이터를 수집한 날짜', render: (m) => esc(m.date) },
+  { key: 'followers_count', label: '팔로워 수', num: true, tip: '해당 날짜의 총 팔로워 수', render: (m) => fmt(m.followers_count) },
+  { key: 'follower_delta', label: '증감', num: true, tip: '직전 기록 대비 팔로워 증감(명)', render: (m) => deltaSpan(m.follower_delta, '명') },
+  { key: 'reach', label: '도달', num: true, tip: '해당 날짜에 계정 콘텐츠를 본 고유 계정 수', render: (m) => fmt(m.reach) },
+  { key: 'profile_views', label: '프로필 조회수', num: true, tip: '프로필을 조회한 횟수', render: (m) => fmt(m.profile_views) },
+  { key: 'accounts_engaged', label: '참여 계정 수', num: true, tip: '콘텐츠에 반응(좋아요·댓글·저장·공유 등)한 고유 계정 수', render: (m) => fmt(m.accounts_engaged) },
+  { key: 'website_clicks', label: '웹사이트 클릭', num: true, tip: '프로필의 웹사이트 링크 클릭 수', render: (m) => fmt(m.website_clicks) },
+  { key: 'media_count', label: '게시물 수', num: true, tip: '계정에 올라온 누적 게시물 수', render: (m) => fmt(m.media_count) },
+];
+
+function statCard({ label, value, sub, hero }) {
+  return `<div class="stat-card ${hero ? 'hero' : ''}">
+    <div class="label">${esc(label)}</div>
+    <div class="value">${value}</div>
+    ${sub ? `<div class="sub">${sub}</div>` : ''}
+  </div>`;
+}
+
+function renderAccountStats(rows) {
+  const grid = document.getElementById('account-stats');
+  if (!rows.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">선택한 기간에 저장된 계정 기록이 없어요.</div>`;
+    return;
+  }
+  const first = rows[0], last = rows[rows.length - 1];
+  const diff = first.followers_count != null && last.followers_count != null
+    ? last.followers_count - first.followers_count : null;
+  const pct = diff !== null && first.followers_count ? (diff / first.followers_count) * 100 : null;
+  const round = (v) => (v === null ? null : Math.round(v));
+
+  grid.innerHTML = [
+    statCard({
+      label: '기간 내 팔로워 증감', hero: true,
+      value: diff === null ? '—' : signed(diff, '명'),
+      sub: `${esc(first.date)} ${fmt(first.followers_count)} → ${esc(last.date)} ${fmt(last.followers_count)}` +
+           (pct !== null ? ` (${pct > 0 ? '+' : ''}${pct.toFixed(1)}%)` : ''),
+    }),
+    statCard({ label: '일평균 도달', value: fmt(round(avg(rows.map((r) => r.reach)))) }),
+    statCard({ label: '일평균 프로필 조회수', value: fmt(round(avg(rows.map((r) => r.profile_views)))) }),
+    statCard({ label: '기록된 일수', value: `${fmt(rows.length)}일`, sub: `${esc(first.date)} ~ ${esc(last.date)}` }),
+  ].join('');
+}
+
+function renderChart(key, labels, datasets, showLegend) {
+  const canvas = document.getElementById(`${key}-canvas`);
+  const empty = document.getElementById(`${key}-empty`);
+  if (charts[key]) { charts[key].destroy(); charts[key] = null; }
+  if (!labels.length) { canvas.hidden = true; empty.hidden = false; return; }
+  canvas.hidden = false;
+  empty.hidden = true;
+
+  const dense = labels.length > 60; // 기록이 많으면 점을 숨기고 선만 보여줍니다
+  charts[key] = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: datasets.map((d) => ({
+        borderWidth: 2, pointRadius: dense ? 0 : 2, pointHoverRadius: 4, tension: 0.25, spanGaps: true, ...d,
+      })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: showLegend, position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 10, autoSkip: true } },
+        y: { grid: { color: '#eeece7' }, ticks: { precision: 0 } },
+      },
+    },
+  });
+}
+
+function renderAccountCharts(rows) {
+  const labels = rows.map((r) => r.date);
+  renderChart('follower', labels, [{
+    label: '팔로워 수',
+    data: rows.map((r) => r.followers_count),
+    borderColor: '#e1306c',
+    backgroundColor: 'rgba(225, 48, 108, 0.08)',
+    fill: true,
+  }], false);
+  renderChart('activity', labels, [
+    { label: '도달', data: rows.map((r) => r.reach), borderColor: '#e1306c' },
+    { label: '프로필 조회수', data: rows.map((r) => r.profile_views), borderColor: '#833ab4' },
+    { label: '참여 계정 수', data: rows.map((r) => r.accounts_engaged), borderColor: '#f77737' },
+  ], true);
+}
+
+function renderAccountTable(rows) {
+  const wrap = document.getElementById('account-table-wrap');
+  document.getElementById('export-account').disabled = rows.length === 0;
+  lastAccountRows = [];
+  if (!rows.length) {
+    wrap.innerHTML = `<div class="empty-state">${state.metrics.length ? '선택한 기간에 저장된 기록이 없어요.' : '아직 저장된 계정 기록이 없어요. GitHub Actions가 실행되면 매일 한 줄씩 쌓여요.'}</div>`;
+    return;
+  }
+  lastAccountRows = renderTable(wrap, 'account-table', accountColumns, rows, state.accountSort, (key) => {
+    toggleSort(state.accountSort, key);
+    renderAccountTable(rows);
+  });
+}
+
+function renderAccount() {
+  const rows = state.metrics.filter((m) => inRange(m.date));
+  renderAccountStats(rows);
+  renderAccountCharts(rows);
+  renderAccountTable(rows);
+}
+
+/* ============================== 게시물 전체 ============================== */
+const roundTo = (v, digits = 0) => (v === null || v === undefined ? '' : Math.round(v * 10 ** digits) / 10 ** digits);
+const money = (p, v) => (v ? `${fmt(Math.round(v))} ${esc(p.ad_spend_currency || '')}` : null);
+
+const postColumns = [
+  { key: 'timestamp', label: '게시일', tip: '게시일과 캡션 (클릭하면 인스타그램 게시물로 이동)',
+    sortValue: (p) => { const d = parseTs(p.timestamp); return d ? d.getTime() : null; },
+    exportValue: (p) => postDate(p),
+    render: (p) => {
+      const cap = (p.caption || '').replace(/\s+/g, ' ').trim() || '(캡션 없음)';
+      const short = cap.length > 28 ? cap.slice(0, 28) + '…' : cap;
+      return `<a class="post-caption" href="${esc(p.permalink)}" target="_blank" rel="noopener" title="${esc(cap)}">${esc(postDate(p))} · ${esc(short)}</a>`;
+    } },
+  { key: 'media_product_type', label: '종류', tip: '사진 / 캐러셀 / 릴스 / 동영상',
+    sortValue: (p) => KIND_LABEL[postKind(p)], exportValue: (p) => KIND_LABEL[postKind(p)],
+    render: (p) => `<span class="post-type">${KIND_LABEL[postKind(p)]}</span>` },
+  { key: 'like_count', label: '좋아요', num: true, tip: '게시물에 눌린 좋아요 수', render: (p) => fmt(p.like_count) },
+  { key: 'comments_count', label: '댓글', num: true, tip: '게시물에 달린 댓글 수', render: (p) => fmt(p.comments_count) },
+  { key: 'reach', label: '도달', num: true, tip: '이 게시물을 본 고유 계정 수 (중복 제외)', render: (p) => fmt(p.reach) },
+  { key: 'views', label: '조회', num: true, tip: '재생/노출된 총 횟수 (같은 사람이 여러 번 보면 중복 포함)',
+    render: (p) => (p.views === null || p.views === undefined ? DASH : fmt(p.views)) },
+  { key: 'saved', label: '저장', num: true, tip: '게시물을 저장(북마크)한 횟수', render: (p) => fmt(p.saved) },
+  { key: 'shares', label: '공유', num: true, tip: '게시물을 공유(DM 전송 등)한 횟수', render: (p) => fmt(p.shares) },
+  { key: 'follows', label: '팔로우 기여', num: true, tip: '이 게시물을 보고 새로 팔로우한 사람 수 (릴스는 미지원)',
+    render: (p) => (p.follows === null ? '<span class="muted">해당없음</span>' : fmt(p.follows)) },
+  { key: 'engagement_rate', label: '참여율(%)', num: true,
+    tip: '(좋아요+댓글+저장+공유) ÷ 도달 × 100. 반응성이 좋은 콘텐츠일수록 높음',
+    exportValue: (p) => roundTo(p.engagement_rate, 1),
+    render: (p) => (p.engagement_rate !== null ? p.engagement_rate.toFixed(1) + '%' : DASH) },
+  { key: 'cpf', label: 'CPF(팔로우당)', num: true, advanced: true,
+    tip: 'Cost per Follow: 광고비 ÷ 팔로우 기여. 팔로워 1명 획득에 든 광고비',
+    exportValue: (p) => roundTo(p.cpf), render: (p) => money(p, p.cpf) || DASH },
+  { key: 'cpm', label: 'CPM(도달1000당)', num: true, advanced: true,
+    tip: 'Cost per Mille: 광고비 ÷ 도달 × 1000. 1000명에게 도달하는 데 든 광고비',
+    exportValue: (p) => roundTo(p.cpm), render: (p) => money(p, p.cpm) || DASH },
+  { key: 'ad_spend', label: '광고비', num: true, tip: '이 게시물을 부스트한 광고들의 실제 지출 합계 (집행 시작부터 누적)',
+    exportValue: (p) => roundTo(p.ad_spend), render: (p) => money(p, p.ad_spend) || '<span class="muted">0</span>' },
+  { key: 'ad_budget', label: '광고 예산', num: true, advanced: true,
+    tip: '이 게시물을 부스트한 광고그룹(들)의 설정 예산 합계 (참고용, 실제 지출과 다를 수 있음)',
+    exportValue: (p) => roundTo(p.ad_budget), render: (p) => money(p, p.ad_budget) || DASH },
+  { key: 'ad_period_start', label: '집행 기간', advanced: true, tip: '광고가 집행된 시작일 ~ 종료일',
+    sortValue: (p) => (p.ad_period_start ? Date.parse(p.ad_period_start) : null),
+    exportValue: (p) => (p.ad_period_start ? `${p.ad_period_start} ~ ${p.ad_period_end || '진행중'}` : ''),
+    render: (p) => (p.ad_period_start ? `${esc(p.ad_period_start)} ~ ${esc(p.ad_period_end || '진행중')}` : DASH) },
+];
+
+function filteredPosts() {
+  return state.posts.filter((p) => {
+    if (!inRange(postDate(p))) return false;
+    if (state.typeFilter !== 'all' && postKind(p) !== state.typeFilter) return false;
+    if (state.adOnly && !(p.ad_spend > 0)) return false;
+    return true;
+  });
+}
+
+function renderPostStats(rows) {
+  const grid = document.getElementById('post-stats');
+  if (!rows.length) { grid.innerHTML = ''; return; }
+  const engagement = avg(rows.filter((p) => p.reach).map((p) => p.engagement_rate));
+  const followRows = rows.filter((p) => typeof p.follows === 'number');
+  const follows = followRows.reduce((s, p) => s + p.follows, 0);
+  const adRows = rows.filter((p) => p.ad_spend > 0);
+  const spend = adRows.reduce((s, p) => s + p.ad_spend, 0);
+  const currency = (adRows.find((p) => p.ad_spend_currency) || {}).ad_spend_currency || '';
+
+  grid.innerHTML = [
+    statCard({ label: '게시물 수', value: `${fmt(rows.length)}개`, hero: true }),
+    statCard({ label: '평균 참여율', value: engagement === null ? '—' : engagement.toFixed(1) + '%', sub: '도달 기준, 게시물별 평균' }),
+    statCard({ label: '팔로우 기여 합계', value: `${fmt(follows)}명`, sub: `${fmt(followRows.length)}개 게시물 기준 (릴스 제외)` }),
+    statCard({ label: '광고비 합계', value: adRows.length ? `${fmt(Math.round(spend))} ${esc(currency)}` : '0', sub: `${fmt(adRows.length)}개 게시물에 집행` }),
+  ].join('');
+}
+
+function renderPostsTable(rows) {
+  const wrap = document.getElementById('posts-table-wrap');
+  document.getElementById('export-posts').disabled = rows.length === 0;
+  lastPostRows = [];
+  if (!rows.length) {
+    wrap.innerHTML = `<div class="empty-state">${state.posts.length ? '선택한 조건에 맞는 게시물이 없어요.' : '아직 저장된 게시물이 없어요.'}</div>`;
+    return;
+  }
+  const visible = state.viewMode === 'simple' ? postColumns.filter((c) => !c.advanced) : postColumns;
+  lastPostRows = renderTable(wrap, 'posts-table', visible, rows, state.postsSort, (key) => {
+    toggleSort(state.postsSort, key);
+    renderPostsTable(rows);
+  });
+}
+
+function renderPosts() {
+  const rows = filteredPosts();
+  renderPostStats(rows);
+  renderPostsTable(rows);
+}
+
+function buildTypeFilter() {
+  const select = document.getElementById('type-filter');
+  const present = new Set(state.posts.map(postKind));
+  const kinds = KIND_ORDER.filter((k) => present.has(k));
+  select.innerHTML = `<option value="all">전체 종류</option>` +
+    kinds.map((k) => `<option value="${k}">${KIND_LABEL[k]}</option>`).join('');
+  select.value = 'all';
+}
+
+/* ============================== 화면 구성 ============================== */
+function renderActive() {
+  try {
+    if (state.tab === 'account') renderAccount();
+    else renderPosts();
+  } catch (e) {
+    console.error('렌더링 오류:', e);
+    const target = state.tab === 'account' ? 'account-table-wrap' : 'posts-table-wrap';
+    document.getElementById(target).innerHTML = `<div class="empty-state">화면을 그리는 중 오류가 발생했어요: ${esc(e.message)}</div>`;
+  }
+}
+
+function setTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.getElementById('panel-account').hidden = tab !== 'account';
+  document.getElementById('panel-posts').hidden = tab !== 'posts';
+  renderActive(); // 숨겨진 상태에서 그려진 차트는 크기가 틀어질 수 있어서, 탭을 열 때 다시 그립니다.
+}
+
+function renderHeaderInfo() {
+  const last = state.metrics[state.metrics.length - 1];
+  const username = (last && last.username) || (state.posts[0] && state.posts[0].username) || '';
+  document.getElementById('account-label').textContent = username ? `@${username}` : '';
+
+  const parts = [];
+  if (state.metrics.length) {
+    parts.push(`계정 기록 ${state.metrics[0].date} ~ ${last.date} (${fmt(state.metrics.length)}일)`);
+  }
+  const postDates = state.posts.map(postDate).filter(Boolean).sort();
+  if (postDates.length) {
+    parts.push(`게시물 기록 ${postDates[0]} ~ ${postDates[postDates.length - 1]} (${fmt(state.posts.length)}개)`);
+  }
+  document.getElementById('data-range').textContent = parts.join(' · ') || '저장된 데이터가 아직 없어요';
+}
+
+function bindEvents() {
+  const presetSeg = document.getElementById('preset-seg');
+  presetSeg.innerHTML = PRESETS.map((p) => `<button data-preset="${p.id}">${p.label}</button>`).join('');
+  presetSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-preset]');
+    if (!btn) return;
+    const r = presetRange(btn.dataset.preset);
+    setRange(r.from, r.to, btn.dataset.preset);
+  });
+
+  const onDateChange = () => {
+    const from = document.getElementById('date-from').value;
+    const to = document.getElementById('date-to').value;
+    setRange(from, to, 'custom');
+  };
+  document.getElementById('date-from').addEventListener('change', onDateChange);
+  document.getElementById('date-to').addEventListener('change', onDateChange);
+
+  document.getElementById('tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (btn) setTab(btn.dataset.tab);
+  });
+
+  document.getElementById('view-toggle').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    state.viewMode = btn.dataset.mode;
+    document.querySelectorAll('#view-toggle button').forEach((b) => b.classList.toggle('active', b === btn));
+    renderPosts();
+  });
+
+  document.getElementById('type-filter').addEventListener('change', (e) => { state.typeFilter = e.target.value; renderPosts(); });
+  document.getElementById('ad-only').addEventListener('change', (e) => { state.adOnly = e.target.checked; renderPosts(); });
+
+  document.getElementById('export-account').addEventListener('click', () =>
+    exportExcel({ columns: accountColumns, rows: lastAccountRows, sheet: '계정 일별', prefix: 'instagram-account' }));
+
+  document.getElementById('export-posts').addEventListener('click', () => {
+    const visible = state.viewMode === 'simple' ? postColumns.filter((c) => !c.advanced) : postColumns;
+    exportExcel({
+      columns: visible,
+      rows: lastPostRows,
+      extra: [
+        { label: '캡션', value: (p) => (p.caption || '').replace(/\s+/g, ' ').trim() },
+        { label: '링크', value: (p) => p.permalink },
+      ],
+      sheet: '게시물',
+      prefix: 'instagram-posts',
+    });
+  });
+}
+
+async function init() {
+  bindEvents();
+  const [metrics, posts] = await Promise.all([
+    loadJson('data/instagram-metrics.json'),
+    loadJson('data/instagram-posts.json'),
+  ]);
+  state.metrics = prepMetrics(metrics);
+  state.posts = withDerivedMetrics(Array.isArray(posts) ? posts : []);
+  renderHeaderInfo();
+  buildTypeFilter();
+  setRange('', '', 'all');
+}
+
+init();
+</script>
+</body>
+</html>
