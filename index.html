@@ -388,6 +388,44 @@ function renderStats(metrics, posts) {
   `;
 }
 
+
+// 수집이 빠진 날도 x축에 포함해서, 날짜 간격이 실제 시간 간격과 같게 그립니다.
+// interpolate=true면 빠진 날의 값을 앞뒤 수집값 사이의 직선으로 채우고(estimated=true로 표시),
+// false면 값을 비워둡니다(null).
+function fillDailySeries(rows, key, interpolate) {
+  const valid = (rows || []).filter((r) => r && r.date);
+  if (!valid.length) return { labels: [], values: [], estimated: [] };
+  const toUtc = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const fmtUtc = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
+  const byDate = new Map(valid.map((r) => [r.date, r[key]]));
+  const sorted = [...byDate.keys()].sort();
+  const start = toUtc(sorted[0]), end = toUtc(sorted[sorted.length - 1]);
+  const DAY = 86400000;
+
+  const labels = [], values = [], estimated = [];
+  for (let t = start; t <= end; t += DAY) {
+    const label = fmtUtc(t);
+    const v = byDate.get(label);
+    labels.push(label);
+    const has = typeof v === 'number' && !Number.isNaN(v);
+    values.push(has ? v : null);
+    estimated.push(!has);
+  }
+  if (interpolate) {
+    let prev = -1;
+    for (let i = 0; i < values.length; i++) {
+      if (values[i] === null) continue;
+      if (prev !== -1 && i - prev > 1) {
+        for (let j = prev + 1; j < i; j++) {
+          values[j] = values[prev] + ((values[i] - values[prev]) * (j - prev)) / (i - prev);
+        }
+      }
+      prev = i;
+    }
+  }
+  return { labels, values, estimated };
+}
+
 function renderFollowerChart(metrics) {
   const ctx = document.getElementById('follower-chart');
   if (!metrics || metrics.length === 0) {
@@ -395,27 +433,48 @@ function renderFollowerChart(metrics) {
     return;
   }
 
+  const { labels, values, estimated } = fillDailySeries(metrics, 'followers_count', true);
+  const missing = estimated.filter(Boolean).length;
+  if (missing > 0) {
+    const note = document.createElement('div');
+    note.style.cssText = 'font-size:12.5px; color:var(--ink-soft); margin-top:8px;';
+    note.textContent = `점선 구간은 수집되지 않은 날(${missing}일)이에요. 앞뒤 수집값을 직선으로 이어 추정해서 표시했어요.`;
+    ctx.parentElement.insertAdjacentElement('afterend', note);
+  }
+
   new Chart(ctx, {
     type: 'line',
     data: {
-      labels: metrics.map(m => m.date),
+      labels,
       datasets: [{
         label: '팔로워 수',
-        data: metrics.map(m => m.followers_count),
+        data: values,
         borderColor: '#e1306c',
         backgroundColor: 'rgba(225, 48, 108, 0.08)',
         borderWidth: 2,
-        pointRadius: 2,
+        pointRadius: (c) => (estimated[c.dataIndex] ? 0 : 2),
+        pointHoverRadius: 4,
+        segment: {
+          borderDash: (c) => (estimated[c.p0DataIndex] || estimated[c.p1DataIndex] ? [5, 4] : undefined),
+        },
         fill: true,
-        tension: 0.25,
+        tension: 0,
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (c) => `${c.dataset.label}: ${Math.round(c.parsed.y).toLocaleString('ko-KR')}` + (estimated[c.dataIndex] ? ' (수집 없음 · 추정)' : ''),
+          },
+        },
+      },
       scales: {
-        x: { grid: { display: false } },
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 10, autoSkip: true } },
         y: { grid: { color: '#eeece7' }, ticks: { precision: 0 } }
       }
     }
