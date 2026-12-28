@@ -1,7 +1,9 @@
 // scripts/fetch-ad-spend.js
-// Marketing API에서 최근 30일 광고 지출/예산/집행기간을 가져와서, 각 광고의 크리에이티브에 있는
-// source_instagram_media_id로 오가닉 게시물과 매칭한 뒤, data/instagram-posts.json에
+// Marketing API에서 광고 지출(집행 시작부터 지금까지의 누적)/예산/집행기간을 가져와서,
+// 각 광고의 크리에이티브에 있는 source_instagram_media_id로 오가닉 게시물과 매칭한 뒤,
+// data/instagram-posts.json(누적 저장된 전체 게시물)에
 // ad_spend / ad_budget / ad_period_start / ad_period_end 필드를 추가/갱신합니다.
+// 광고를 찾을 수 없는 게시물(광고가 삭제된 오래된 게시물 등)은 기존에 저장된 값을 그대로 둡니다.
 //
 // 필요한 환경변수: FB_ADS_TOKEN, FB_AD_ACCOUNT_ID (예: 3724506861106818, "act_" 접두어 없이)
 //
@@ -52,7 +54,7 @@ async function fetchAllPages(url) {
 }
 
 async function getAdSpend() {
-  const url = `https://graph.facebook.com/${API_VERSION}/act_${AD_ACCOUNT_ID}/insights?level=ad&fields=ad_id,spend&date_preset=last_30d&limit=200&access_token=${ACCESS_TOKEN}`;
+  const url = `https://graph.facebook.com/${API_VERSION}/act_${AD_ACCOUNT_ID}/insights?level=ad&fields=ad_id,spend&date_preset=maximum&limit=200&access_token=${ACCESS_TOKEN}`;
   const rows = await fetchAllPages(url);
   const spendByAdId = {};
   for (const row of rows) {
@@ -93,11 +95,6 @@ async function main() {
     getAdDetails(),
     getCurrency(),
   ]);
-
-  // 디버그: 처음 3개 광고의 원본 adset/campaign 데이터를 로그로 출력
-  console.log("--- 디버그: 광고 원본 데이터 샘플 ---");
-  console.log(JSON.stringify(adDetails.slice(0, 3), null, 2));
-  console.log("--- 디버그 끝 ---");
 
   // 게시물(media) ID -> { spend, budgetSources: Map<고유키, {daily_budget, lifetime_budget, start, end}> }
   const perMedia = {};
@@ -182,23 +179,29 @@ async function main() {
 
   const posts = JSON.parse(fs.readFileSync(POSTS_FILE, "utf-8"));
 
-  // 디버그: 게시물 ID와 광고에서 나온 media ID가 실제로 겹치는지 확인
-  console.log("--- 디버그: ID 매칭 확인 ---");
-  console.log("instagram-posts.json에 있는 게시물 ID들:", posts.map((p) => p.id));
-  console.log("광고에서 찾은 source_instagram_media_id들:", Object.keys(resultByMedia));
-  const matchedIds = posts.map((p) => p.id).filter((id) => resultByMedia[id]);
-  console.log("실제로 매칭된 ID:", matchedIds);
-  console.log("--- 디버그 끝 ---");
+  const matchedCount = posts.filter((p) => resultByMedia[p.id]).length;
+  console.log(`저장된 게시물 ${posts.length}개 중 ${matchedCount}개에 광고 데이터를 반영합니다.`);
 
   const updated = posts.map((post) => {
     const info = resultByMedia[post.id];
+    if (info) {
+      return {
+        ...post,
+        ad_spend: info.spend,
+        ad_budget: info.budget,
+        ad_period_start: info.period_start,
+        ad_period_end: info.ongoing ? "진행중" : info.period_end,
+        ad_spend_currency: currency,
+      };
+    }
+    // 이번에 광고를 찾지 못한 게시물은 이전에 저장된 값을 유지합니다. (없으면 0 / 비움)
     return {
       ...post,
-      ad_spend: info?.spend ?? 0,
-      ad_budget: info?.budget ?? 0,
-      ad_period_start: info?.period_start ?? null,
-      ad_period_end: info?.ongoing ? "진행중" : info?.period_end ?? null,
-      ad_spend_currency: currency,
+      ad_spend: post.ad_spend ?? 0,
+      ad_budget: post.ad_budget ?? 0,
+      ad_period_start: post.ad_period_start ?? null,
+      ad_period_end: post.ad_period_end ?? null,
+      ad_spend_currency: post.ad_spend_currency ?? currency,
     };
   });
 
