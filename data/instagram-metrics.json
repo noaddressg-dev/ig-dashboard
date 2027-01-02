@@ -1021,5 +1021,16 @@
     "profile_views": 562,
     "accounts_engaged": 1043,
     "website_clicks": 13
+  },
+  {
+    "date": "2027-01-02",
+    "collected_at": "2027-01-02T01:53:00.676Z",
+    "username": "yspotlight",
+    "followers_count": 76812,
+    "media_count": 1055,
+    "reach": 117273,
+    "profile_views": 626,
+    "accounts_engaged": 1193,
+    "website_clicks": 9
   }
 ]
